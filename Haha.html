@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Chat Sederhana</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0f172a;
+  color: white;
+}
+
+/* LOGIN */
+#login {
+  padding: 20px;
+}
+
+/* CHAT */
+#chat {
+  display: none;
+  height: 100vh;
+  background: url("wallpaper.jpg") center/cover no-repeat;
+}
+
+#overlay {
+  background: rgba(0,0,0,0.6);
+  height: 100%;
+  padding: 15px;
+}
+
+input, button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  font-size: 16px;
+  border-radius: 6px;
+  border: none;
+}
+
+button {
+  background: #2563eb;
+  color: white;
+}
+
+.copy {
+  background: #16a34a;
+}
+
+#messages {
+  height: 65vh;
+  overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.msg {
+  background: rgba(255,255,255,0.15);
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+
+.me {
+  background: #2563eb;
+}
+
+#status {
+  color: red;
+  margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <h2>💬 Chat</h2>
+
+  <input id="name" placeholder="Nama kamu">
+
+  <button onclick="buatId()">Login & Buat ID</button>
+
+  <div id="idBox" style="display:none">
+    <p>ID Chat kamu:</p>
+    <input id="myId" readonly>
+    <button class="copy" onclick="copyId()">Salin ID</button>
+  </div>
+
+  <hr>
+
+  <input id="joinId" placeholder="Masukkan ID Chat">
+  <button onclick="masukChat()">Masuk Chat</button>
+
+  <div id="status"></div>
+</div>
+
+<!-- CHAT -->
+<div id="chat">
+  <div id="overlay">
+    <h3>💬 Ruang Chat</h3>
+    <div id="messages"></div>
+    <input id="message" placeholder="Ketik pesan...">
+    <button onclick="kirim()">Kirim</button>
+  </div>
+</div>
+
+<script>
+/* ===== GANTI FIREBASE CONFIG ===== */
+var firebaseConfig = {
+  apiKey: "API_KEY",
+  authDomain: "PROJECT.firebaseapp.com",
+  databaseURL: "https://PROJECT-default-rtdb.firebaseio.com",
+  projectId: "PROJECT",
+  storageBucket: "PROJECT.appspot.com",
+  messagingSenderId: "SENDER_ID",
+  appId: "APP_ID"
+};
+firebase.initializeApp(firebaseConfig);
+
+const db = firebase.database();
+
+let username = "";
+let roomId = "";
+
+/* BUAT ID */
+function buatId() {
+  username = document.getElementById("name").value.trim();
+  if (!username) {
+    alert("Isi nama dulu");
+    return;
+  }
+
+  roomId = "CHAT-" + Math.floor(100000 + Math.random() * 900000);
+
+  document.getElementById("myId").value = roomId;
+  document.getElementById("idBox").style.display = "block";
+
+  // Buat data agar ID dianggap valid
+  db.ref("chat/" + roomId).set({
+    created: true
+  });
+}
+
+/* COPY ID */
+function copyId() {
+  let id = document.getElementById("myId");
+  id.select();
+  document.execCommand("copy");
+  alert("ID disalin");
+}
+
+/* MASUK CHAT */
+function masukChat() {
+  username = document.getElementById("name").value.trim();
+  roomId = document.getElementById("joinId").value.trim();
+  let status = document.getElementById("status");
+
+  status.innerText = "";
+
+  if (!username || !roomId) {
+    status.innerText = "Nama dan ID wajib diisi";
+    return;
+  }
+
+  db.ref("chat/" + roomId).once("value", snap => {
+    if (snap.exists()) {
+      document.getElementById("login").style.display = "none";
+      document.getElementById("chat").style.display = "block";
+      dengar();
+    } else {
+      status.innerText = "❌ Login gagal, ID tidak ditemukan";
+    }
+  });
+}
+
+/* KIRIM PESAN */
+function kirim() {
+  let text = document.getElementById("message").value;
+  if (!text) return;
+
+  db.ref("chat/" + roomId + "/pesan").push({
+    nama: username,
+    isi: text
+  });
+
+  document.getElementById("message").value = "";
+}
+
+/* TERIMA PESAN */
+function dengar() {
+  db.ref("chat/" + roomId + "/pesan").on("child_added", snap => {
+    let d = snap.val();
+    let div = document.createElement("div");
+    div.className = "msg" + (d.nama === username ? " me" : "");
+    div.innerHTML = "<b>" + d.nama + ":</b> " + d.isi;
+    document.getElementById("messages").appendChild(div);
+    document.getElementById("messages").scrollTop =
+      document.getElementById("messages").scrollHeight;
+  });
+}
+</script>
+
+</body>
+</html>
